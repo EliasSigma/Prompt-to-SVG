@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt-to-SVG</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <div class="noise"></div>
+
+  <header class="header">
+    <div class="header__logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2"/>
+          <path d="M9 16 L14 11 L19 16 L23 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="23" cy="21" r="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M9 22 L16 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="logo-text">Prompt<span class="accent">→</span>SVG</span>
+    </div>
+    <div class="header__model">
+      <span class="model-dot"></span>
+      <span id="modelLabel">—</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ── Colonne gauche : saisie ── -->
+    <section class="panel panel--input">
+
+      <!-- Sélecteur de modèle -->
+      <div class="model-selector">
+        <label class="panel__label">Modèle</label>
+        <div class="model-grid" id="modelGrid">
+
+          <button class="model-card model-card--active" data-model="qwen2.5-coder:14b">
+            <span class="model-card__badge">⭐ Recommandé</span>
+            <span class="model-card__name">qwen2.5-coder</span>
+            <span class="model-card__tag">14b · Code/SVG</span>
+            <span class="model-card__est">~2–4 min</span>
+          </button>
+
+          <button class="model-card" data-model="qwen2.5-coder:32b">
+            <span class="model-card__name">qwen2.5-coder</span>
+            <span class="model-card__tag">32b · Meilleur qualité</span>
+            <span class="model-card__est">~5–8 min</span>
+          </button>
+
+          <button class="model-card" data-model="mistral">
+            <span class="model-card__name">mistral</span>
+            <span class="model-card__tag">7b · Rapide</span>
+            <span class="model-card__est">~1–2 min</span>
+          </button>
+
+          <button class="model-card" data-model="llama3.2">
+            <span class="model-card__name">llama3.2</span>
+            <span class="model-card__tag">3b · Léger</span>
+            <span class="model-card__est">~30–60 s</span>
+          </button>
+
+        </div>
+      </div>
+
+      <!-- Prompt -->
+      <label class="panel__label" for="prompt">Décrivez votre icône</label>
+      <textarea
+        id="prompt"
+        class="prompt-area"
+        placeholder="Exemple : icône home minimaliste avec contour noir"
+        rows="5"
+        spellcheck="false"
+      ></textarea>
+
+      <!-- Actions -->
+      <div class="actions">
+        <button id="btnGenerate" class="btn btn--primary" onclick="generateSVG()">
+          <span class="btn__icon">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 2L12.5 8H18L13.5 11.5L15.5 18L10 14.5L4.5 18L6.5 11.5L2 8H7.5L10 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          </span>
+          Générer SVG
+        </button>
+        <button id="btnVariant" class="btn btn--secondary" onclick="generateVariant()" disabled>
+          <span class="btn__icon">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M3 10 C3 6 6 3 10 3 C12.5 3 14.8 4.2 16.2 6M17 10 C17 14 14 17 10 17 C7.5 17 5.2 15.8 3.8 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M16 3 L16.2 6 L13.5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17 L3.8 14 L6.5 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          Variante
+        </button>
+      </div>
+
+      <!-- Timer -->
+      <div id="timerBlock" class="timer-block timer-block--hidden">
+        <div class="timer-block__top">
+          <div class="timer-block__left">
+            <div class="status-bar__spinner"></div>
+            <span id="statusText">Génération en cours…</span>
+          </div>
+          <div class="timer-block__right">
+            <span id="timerDisplay" class="timer-display">0s</span>
+            <span id="timerEst" class="timer-est"></span>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+      </div>
+
+      <!-- Erreur -->
+      <div id="errorBox" class="error-box error-box--hidden">
+        <span class="error-box__icon">⚠</span>
+        <span id="errorText"></span>
+      </div>
+
+      <!-- Historique -->
+      <div class="history-section" id="historySection" style="display:none">
+        <div class="history-header">
+          <label class="panel__label">Historique</label>
+          <button class="btn-text" onclick="clearHistory()">Tout effacer</button>
+        </div>
+        <div class="history-grid" id="historyGrid"></div>
+      </div>
+
+    </section>
+
+    <!-- ── Colonne droite : résultat ── -->
+    <section class="panel panel--output">
+
+      <div class="output-header">
+        <span class="panel__label">Prévisualisation</span>
+        <div class="output-header__actions">
+          <span id="lastGenInfo" class="last-gen-info"></span>
+          <button id="btnDownload" class="btn-icon" onclick="downloadSVG()" title="Télécharger le SVG" disabled>
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v10M6 9l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <button id="btnCopy" class="btn-icon" onclick="copySVG()" title="Copier le SVG" disabled>
+            <svg viewBox="0 0 20 20" fill="none"><rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M13 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="preview" class="preview">
+        <div class="preview__placeholder">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" opacity="0.25">
+            <rect x="4" y="4" width="56" height="56" rx="8" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"/>
+            <circle cx="32" cy="28" r="8" stroke="currentColor" stroke-width="2"/>
+            <path d="M18 48 C18 40 46 40 46 48" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p>Votre SVG apparaîtra ici</p>
+        </div>
+      </div>
+
+      <!-- Taille de prévisualisation -->
+      <div class="preview-controls">
+        <label class="panel__label">Taille d'affichage</label>
+        <div class="size-buttons">
+          <button class="size-btn" data-size="80" onclick="setPreviewSize(80)">S</button>
+          <button class="size-btn size-btn--active" data-size="160" onclick="setPreviewSize(160)">M</button>
+          <button class="size-btn" data-size="260" onclick="setPreviewSize(260)">L</button>
+          <button class="size-btn" data-size="400" onclick="setPreviewSize(400)">XL</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block__header">
+          <span class="code-block__label">Code SVG</span>
+          <div class="code-block__dots">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+        <textarea id="svgCode" class="code-area" readonly placeholder="// Le code SVG généré s'affichera ici…" spellcheck="false"></textarea>
+      </div>
+
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Alimenté par <strong>Ollama</strong> · Modèle actif : <code id="footerModel">—</code></span>
+    <span>Projet MMI · Prompt-to-SVG</span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
